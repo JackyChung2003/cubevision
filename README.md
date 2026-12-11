@@ -1,75 +1,45 @@
-# React + TypeScript + Vite
+# CubeVision
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A minimalist, camera-based speedcubing workspace: the goal is smart-cube functionality with an
+ordinary 3×3 cube and a webcam. Everything runs locally in the browser; no footage is uploaded.
 
-Currently, two official plugins are available:
+**Current state (Task 001):** live webcam with single-face detection, colour reading and diagnostics.
+Timer, scrambles, six-face scanning, cube state, move tracking and analysis are planned
+(see [docs/ROADMAP.md](docs/ROADMAP.md)).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm install
+npm run dev        # http://localhost:5173 — camera needs localhost or HTTPS
+npm run lint
+npm test           # unit tests (synthetic images + logic)
+npm run test:e2e   # browser integration with a fake camera (needs Chrome/Edge; see docs/TESTING.md)
+npm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Optional evaluation on real images kept outside the repo:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+# PowerShell: $env:CUBEVISION_REAL_FIXTURES='D:\path\to\fixtures'; npm run test:real
+CUBEVISION_REAL_FIXTURES=/path/to/fixtures npm run test:real
 ```
+
+## Using the scanner
+
+1. Open **Live Timer**, press **Start camera** and allow access.
+2. Pick the camera, resolution and frame rate in the camera panel (switching restarts the stream).
+3. Hold one face of the cube flat towards the camera, fully inside the frame, filling roughly a
+   quarter to half of the picture's height, in even light.
+4. The overlay outlines the face (green = detected, amber = uncertain) and labels each sticker;
+   the diagnostics panel shows raw colours, labels, margins, quality components and timings.
+5. Press **Capture** (or `C`) to freeze the frame for inspection. `P` pauses analysis, `O` toggles overlays.
+6. If automatic detection fails, switch **Scan mode** to *Manual guide* and align the face with the
+   dashed guide. Guided readings are always labelled as such.
+
+## Docs
+
+- [AGENTS.md](AGENTS.md) — project rules
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — structure, data flow, dependencies
+- [docs/VISION.md](docs/VISION.md) — detector design, reference evaluation, measured results, limitations
+- [docs/PROGRESS.md](docs/PROGRESS.md) · [docs/ROADMAP.md](docs/ROADMAP.md)
