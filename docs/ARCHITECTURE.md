@@ -1,96 +1,110 @@
 # Architecture
 
-## Layers
+Since Task 003, CubeVision uses **rubik_solver** (MIT, vendored in `upstream/rubik_solver`) as its
+functional base. It provides the scanner, cube model, solvers and views. CubeVision adds a reliable
+camera layer, diagnostics and a cube-state interface. Provenance and update procedure are in
+[UPSTREAM.md](UPSTREAM.md); parity evidence is in [PARITY.md](PARITY.md).
+
+## Why this integration approach
+
+The original app is plain TypeScript: hash-routed views that find fixed element ids and set
+themselves up when first imported. Mounting those views inside the previous React dashboard would
+have needed scoped CSS, rewritten DOM lookups and wrappers for the views' module state, which
+means rewriting working code. Approach C was chosen instead: adopt the original app as the base,
+vendor it almost unchanged, and keep CubeVision's useful work (the React-free camera session) as
+adapters. The React shell and the experimental CubeVision detector were retired from the app; they
+remain in Git history.
+
+## Layout
 
 ```
-src/
-  main.tsx                 entry: mounts <App/>, loads styles
-  app/                     shell: App, Sidebar, navigation, pages (LiveTimerPage, PlannedPage)
-  components/              UI primitives: Panel, Badge, Icon
-  features/
-    camera/                useCamera (MediaStream lifecycle), CameraPanel, settings, error mapping
-    scanner/               worker + frame loop (useFaceScanner), overlay, preview, diagnostics, captures
-    timer/                 ScrambleBar, TimerPanel, SessionHistory — placeholders, labelled Planned
-    cube/                  CubeDisplay — unknown-state placeholder, labelled Not synchronised
-  lib/                     framework-free TypeScript
-    cube/                  StickerColor, display colours, planned domain types (model.ts)
-    vision/                detector and everything it needs (see VISION.md)
-      testing/             procedural synthetic scenes for unit tests
-  styles/                  global.css (tokens, base), app.css (layout, components)
-tests/real/                opt-in evaluation on external real images (not committed)
+index.html                    CubeVision page (adapted from upstream demo/index.html; cv-* camera controls)
+public/                       favicon, third-party-notices.txt (npm run notices)
+src/                          CubeVision code
+  main.ts                     entry: upstream style.css + cubevision.css, upstream app shell, window.cubevision
+  camera/                     CameraSession, settings, errors, known configs, CameraController (+ unit tests)
+  scanner/                    cameraPanel.ts (camera UI in the Scan panel), visionHealth.ts
+  cube/                       cubeStateStore.ts: the validated cube-state interface (+ unit test)
+  diagnostics/                diagnosticLog.ts: [CubeVision …] logs, ring buffer, report
+  styles/cubevision.css       styles for the cv-* controls only
+upstream/rubik_solver/        vendored upstream @ 74b66ff (84 files verbatim, 5 adapted)
+  src/core|vision|scan|solve|learn|timer|i18n
+  demo/                       views: app (router), main (Cube), scan, solve, learn, algs, timer, tour; workers
+  tests/                      upstream tests (run by CubeVision's Vitest)
+tests/e2e/app.e2e.ts          browser integration and upstream-parity tests
+scripts/                      build-notices.mjs, check-upstream.mjs
 ```
 
-`lib/` never imports React or `features/`. `features/` may import `lib/`. Pages compose features.
-
-## Data flow (Live Timer)
+## Runtime flow
 
 ```
-getUserMedia ─► <video> ─► useFaceScanner
-                             │  requestVideoFrameCallback (rAF fallback), one frame in flight
-                             │  drawImage → canvas (≤ analysis size) → getImageData
-                             ▼  postMessage(buffer, transfer)
-                        scanner.worker.ts ─► FaceScanner.process()
-                             │  detectFace() or sampleGuidedFace() + FaceStabilizer
-                             ▼  postMessage({observation, buffer}, transfer back)
-                        React state: FaceObservation ─► ScanOverlay / DiagnosticsPanel
-                        latest {observation, pixels} kept in a ref ─► Capture
+index.html → src/main.ts → upstream demo/app.ts (hash router: #cube #scan #solve #learn #algs #timer)
+  Cube view (demo/main.ts)
+    ├─ Scan panel (demo/scan.ts, loaded on first use)
+    │    Start camera ─► CameraController (src/camera) ─► CameraSession ─► getUserMedia ladder ─► <video>
+    │    rAF loop: video → canvas (≤ 480 px) → vision.worker (FaceFollower: detect + follow) → reading
+    │    CaptureTracker (steady reading) → findDuplicate → 6 slots → setKnown(faces) back to the worker
+    │    6 faces → readCube (centres matched, whole-cube colours, strips / 4,096 rotations) → review
+    ├─ Edit (net painter + validation) / Random
+    └─ solver.worker (cubejs Kociemba) → scramble → "How to solve it" → #solve&scramble=…
+  Solve view (demo/solve.ts)
+    scramble / painted / random cube → solver.worker: method.solve(state, settings) → plan
+    → step list, step cards (case, hints, tips), cubing.js twisty-player playback
+  Cube and Solve views ─► publishCube() ─► src/cube/cubeStateStore.ts ─► subscribers (future renderer)
 ```
 
-- One pixel copy per frame (`getImageData`); the buffer is transferred to the worker and back, so the
-  captured frame is exactly the frame that produced the observation.
-- Backpressure: a new frame is grabbed only after the previous observation arrived. Slow analysis
-  lowers the processed frame rate; it never queues.
-- Processed FPS is measured from observation arrival times over a 1 s window; latency is grab→result.
-- The camera stops when the Live Timer page unmounts, on Stop, and before switching device or settings.
-  Camera lifecycle lives in `features/camera/cameraSession.ts` (React-free): `getUserMedia` calls are
-  serialized, each start has a generation number so stale results are stopped, and a constraint
-  ladder falls back (remembered → preferred → 640×480 → device only → default camera, announced).
-  Stages: getUserMedia → attach → metadata → play → first presented frame → live.
-  `useCamera` binds it via `useSyncExternalStore`.
-- Last-known-working settings (`features/camera/knownCameraConfigs.ts`, localStorage
-  `cubevision.camera.known.v1`) are saved per selected camera only after real frames arrived, tried
-  first next time, forgotten when they fail, bypassed by a manual resolution/FPS change or "Try
-  preferred settings", and resettable.
-- The scanner (`features/scanner/scannerClient.ts`, React-free) owns one worker: factory → ready
-  handshake (timeout) → frames with session ids. Factory/construct, load, runtime, messageerror,
-  invalid response, transfer and repeated analysis failures become `ScannerFailure` state; the
-  worker is terminated and can be retried alone. `useFaceScanner` starts it only when the camera is
-  live and not in Camera-only mode. Scanner views are wrapped in an `ErrorBoundary`; the page that
-  owns the camera is never unmounted by scanner failures.
-- The worker is constructed only in `features/scanner/createScannerWorker.ts` using Vite's literal
-  `new Worker(new URL('./scanner.worker.ts', import.meta.url), { type: 'module' })` pattern.
-- Lifecycle logs (`[CubeVision Camera|Scanner|Worker]`) also go to an in-memory ring buffer
-  (`features/diagnostics/diagnosticLog.ts`) from which "Copy diagnostic report" builds a text report.
+- **Camera:** `CameraController` serialises `getUserMedia` (never two at once) and cancels stale
+  starts with a token. The constraint ladder is: last-known-working → preferred (1280×720 @ 30,
+  rear camera when no device is chosen) → 640×480 → no constraints → default camera, announced.
+  - The camera counts as live only after a presented frame.
+  - It never asks for audio, and it never retries after a permission or security failure.
+  - The working configuration is remembered per camera (`cubevision.camera.known.v1`); settings
+    are kept in `cubevision.camera.v1`.
+  - Leaving the Scan panel, or another tab, cancels a pending start and releases the camera.
+- **Vision worker isolation:** `scan.ts` makes the worker through `createVisionWorker()`.
+  - A construction failure, error event, message error, or no answer within 8 s replaces it (at
+    most 3 times a minute), then reports "Face detection stopped working" with a "Retry detection"
+    button.
+  - The camera is never stopped by this.
+  - The faces scanned so far are resent to a new worker.
+- **Camera-only mode:** frames are shown but not sent to the worker, to tell camera problems from
+  detection problems.
+- **Persistence (all local):** upstream's solver settings (`learn.settings.v1`), highlight toggle,
+  language and timer data; CubeVision's camera settings. Nothing is uploaded.
 
-## Separated concepts
+## Cube-state interface (for a future renderer)
 
-| Concept | Type | Status |
-| --- | --- | --- |
-| Camera frame | `RgbaImage` (`lib/vision/image.ts`) | implemented |
-| Detected face geometry | `FaceGeometry` (corners, lattice→image homography, pitch, residual) | implemented |
-| Raw sticker colours | `CellMeasurement` (mean RGB, Lab, spread, purity, glare) | implemented |
-| Classified sticker colours | `StickerLabel` (colour, alternative, margin, ambiguous) | implemented |
-| Timestamped observation | `FaceObservation` | implemented |
-| Logical cube state | `LogicalCubeState` (`lib/cube/model.ts`) | type only, planned |
-| Continuous physical pose | `PhysicalPose` | type only, planned |
-| Discrete orientation | `DiscreteOrientation` | type only, planned |
-| Move event | `MoveEvent` (with `certain` flag) | type only, planned |
-| Timer state | — | planned |
+`src/cube/cubeStateStore.ts`, also available as `window.cubevision.cube`:
+
+- `subscribeCube(listener)`
+- `currentCube()`
+- `currentValidCube()`
+
+Each `CubeSnapshot` contains:
+
+- `facelets`: 54 letters, URFDLB, upstream's encoding;
+- `state`: upstream's `CubeState`, as a copy;
+- `valid` and `errors`: from upstream's `validate`;
+- `view`, `origin` (`scan` | `manual` | `scramble`), `scramble` and `at`.
+
+It changes only when the user sets up a cube. It is not a live physical pose, and nothing in it is
+inferred.
+
+## Separate concepts (future work)
+
+The scanner produces captured faces and a whole-cube reading. Continuous pose tracking, move
+recognition and a CubeVision-owned renderer are not implemented; see [ROADMAP.md](ROADMAP.md).
 
 ## Dependencies
 
 | Package | Kind | Licence | Purpose |
 | --- | --- | --- | --- |
-| react, react-dom | runtime | MIT | UI (pre-existing) |
-| vite, @vitejs/plugin-react, typescript, eslint + plugins | dev | MIT / Apache-2.0 | build & lint (pre-existing) |
-| vitest | dev | MIT | unit tests (added) |
-| jpeg-js | dev | BSD-3-Clause | decode JPEGs for the opt-in real-image evaluation (added) |
-| playwright-core | dev | Apache-2.0 | drive an installed Chrome for `npm run test:e2e` (no browser download) |
+| cubejs 1.3.2 | runtime | MIT | Kociemba solver (upstream) |
+| cubing 0.66.1 | runtime | MPL-2.0 OR GPL-3.0-or-later (used under MPL-2.0) | 3D viewer and playback (upstream) |
+| vite, vitest, typescript 5.9.3, eslint + typescript-eslint, globals | dev | MIT / Apache-2.0 | build, tests, lint |
+| jpeg-js | dev | BSD-3-Clause | decode fixture JPEGs in upstream's tests and the e2e clips |
+| playwright-core | dev | Apache-2.0 | drive an installed Chrome for `npm run test:e2e` |
+| @types/node | dev | MIT | types |
 
-No computer-vision or ML library is used: the detector is ~1,900 lines of plain TypeScript, the
-worker bundle is ~24 kB. OpenCV.js / TensorFlow were not needed for the single-face task.
-
-## Persistence
-
-Camera preferences (device id, resolution, frame rate, mirror) are stored in `localStorage` under
-`cubevision.camera.v1`. Captures live in memory only. Nothing is sent over the network.
+React, react-dom and their plugins were removed with the retired dashboard. The full list of
+third-party runtime code and its licences is in UPSTREAM.md and `public/third-party-notices.txt`.

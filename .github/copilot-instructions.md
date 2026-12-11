@@ -1,11 +1,19 @@
 # Copilot instructions for CubeVision
 
-Follow [AGENTS.md](../AGENTS.md) — it contains the permanent project rules. Key points:
+Follow [AGENTS.md](../AGENTS.md); it contains the permanent project rules. Key points:
 
-- Strict TypeScript, React 19, Vite, ESLint, Vitest. Validate with `npm run lint`, `npm test`, `npm run build`.
-- Computer vision code lives in `src/lib/vision` and must stay independent of React and the DOM.
-- The scanner emits timestamped `FaceObservation`s; it never mutates cube state or talks to the renderer.
-- Never fabricate results, statistics, confidence values or move events. Label unimplemented features "Planned".
-- No uploads, telemetry, backend or heavy CV/ML dependencies without documented justification.
-- `D:\Github\example\rubik_solver` is a read-only reference: do not modify it or copy from it.
+- Scanning and solving come from **rubik_solver** (MIT), vendored in `upstream/rubik_solver`.
+  Reuse it directly; do not reimplement it. Keep its licence and attribution (docs/UPSTREAM.md).
+- Change vendored files only when necessary: keep the change small, mark it `CubeVision:` and list
+  it in docs/UPSTREAM.md. Put CubeVision code in `src/` (camera layer, diagnostics, cube-state
+  interface).
+- Vanilla TypeScript (strict, TypeScript 5.9.3), Vite 8, ESLint, Vitest. Validate with
+  `npm run lint`, `npx tsc -b`, `npm test`, `npm run build` and `npm run test:e2e`, each with its
+  own exit code.
+- The camera starts only through `CameraController`: serialised requests, a 640×480 fallback,
+  remembered settings, never audio, and no retry after a denied permission. Vision-worker failures
+  never stop the camera.
+- Never fabricate results. A simulated camera does not prove a physical webcam works. Use the
+  parity evidence levels in docs/PARITY.md.
+- `D:\Github\example\rubik_solver` is a read-only clone: do not modify, install into or build in it.
 - Do not commit, push or deploy without approval.

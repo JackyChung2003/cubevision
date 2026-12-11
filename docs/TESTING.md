@@ -1,39 +1,70 @@
 # Testing
 
-| Command | What it runs | Notes |
+Run each command on its own and check its exit code. Do not judge success from filtered output.
+
+| Command | What it runs | Needs |
 | --- | --- | --- |
-| `npm run lint` | ESLint over the repo | must exit 0 |
-| `npx tsc -b` | type-checks app (`src`), node config and `tests/` projects | must exit 0 |
-| `npm test` | Vitest unit tests (`src/**/*.test.ts`, `tests/real` skipped unless configured) | synthetic images, camera/scanner lifecycle with fakes, in-process worker with the real detector |
-| `npm run build` | `tsc -b && vite build` | must exit 0 |
-| `npm run test:e2e` | browser integration (`tests/e2e/*.e2e.ts`) | real Chrome, fake camera, real worker; see below |
-| `npm run test:real` | detector on external real photos/videos | needs `CUBEVISION_REAL_FIXTURES` (see VISION.md) |
+| `npm run lint` | ESLint over CubeVision code (`upstream/` is vendored and not linted) | — |
+| `npx tsc -b` | Type-checks `src`, the vendored `upstream/rubik_solver/{src,demo,tests}`, configs and `tests/` | — |
+| `npm test` | Vitest: CubeVision unit tests (camera session and controller, cube-state store), plus upstream's 309 unit tests (cube, CFOP, beginner, learn, algorithms, PLL recognition, timer, turn hints) | — |
+| `npm run build` | `tsc -b && vite build` | — |
+| `npm run test:upstream-scan` | Upstream's real-photo and real-video scanner tests (46), unchanged | `RUBIK_SOLVER_FIXTURES=<rubik_solver>/tests/fixtures` (read in place); `SCAN_TEST_TIMEOUT` optional |
+| `npm run test:e2e` | Browser integration in headless Chrome (below) | installed Chrome / Edge (`CHROME_PATH`); parity scenarios also need the variables below |
+| `npm run upstream:check` | Which vendored files differ from the recorded upstream commit | `RUBIK_SOLVER_DIR=<rubik_solver checkout>` |
+| `npm run notices` | Regenerates `public/third-party-notices.txt` | — |
 
-Check each command's exit code individually. Do not judge success from filtered output
-(e.g. PowerShell `| Select-String`), which can hide failures.
+PowerShell example for the opt-in suites:
 
-## Browser integration (`npm run test:e2e`)
+```powershell
+$env:RUBIK_SOLVER_FIXTURES='D:\Github\example\rubik_solver\tests\fixtures'
+npm run test:upstream-scan
+# the original app, installed in a temporary copy, never in the reference clone:
+git -C D:\Github\example\rubik_solver archive -o $env:TEMP\rs.tar HEAD; mkdir $env:TEMP\rubik_solver_upstream; tar -xf $env:TEMP\rs.tar -C $env:TEMP\rubik_solver_upstream
+cd $env:TEMP\rubik_solver_upstream; npm ci; cd D:\Github\cubevision
+$env:RUBIK_SOLVER_APP="$env:TEMP\rubik_solver_upstream"
+npm run test:e2e
+```
 
-- Needs an installed Chrome, Chromium or Edge. Auto-detected on Windows/Linux/macOS; override with
-  `CHROME_PATH`. Skipped (not failed) when none is found.
-- Starts its own Vite dev server on a free port (programmatic API, independent of any `npm run dev`
-  you have open), and a production build served by `vite preview` for scenario F.
-- Chrome's fake camera plays an original synthetic cube-face clip that the test renders into
-  `%TEMP%/cubevision-e2e/synthetic-face.y4m`. Set `CUBEVISION_FAKE_VIDEO=<file.y4m>` to use your own
-  local clip (never commit footage).
-- Failure injection wraps only browser APIs from an init script (`getUserMedia`, `Worker`); the app
-  code is unchanged. Any `pageerror` or non-CubeVision `console.error` fails a test.
+## Browser integration (`tests/e2e/app.e2e.ts`)
 
-Scenarios: A normal start (frames, worker, real detector result), B preferred-settings timeout →
-fallback → remembered and reused, C worker construction failure (camera stays live, camera-only,
-scanner retry), D worker runtime failure (only scanner stops, retry), E start/stop/restart/switch/
-pause/resume/navigate, F production build (bundled worker loads, detection works).
+The suite starts its own Vite dev server, and a production build for scenario I. Chrome's fake
+camera plays a Y4M clip. Failures are injected only by wrapping browser APIs (`getUserMedia`,
+`Worker`) from an init script. Any uncaught page error fails a test.
 
-A simulated camera passing does not prove a physical webcam works.
+Always run, with an original synthetic stickered-face clip:
+
+- **A:** start, live frames, the real vision worker reads and captures a face; stop releases every
+  track.
+- **B:** preferred settings fail with `AbortError` → 640×480 fallback → remembered → used first
+  next time.
+- **C:** denied permission: one request, no retry, exception shown, Retry visible.
+- **D:** repeated starts never overlap; leaving during a pending start releases the late stream.
+- **E:** switching camera and resolution restarts cleanly; another tab turns the camera off.
+- **F:** the vision worker cannot be created → camera stays live, failure shown, Retry detection
+  works.
+- **G:** the vision worker crashes → replaced automatically, camera unaffected.
+- **H:** Camera-only mode: video advances, no frames analysed; turning it off resumes detection.
+- **I:** production build: bundled workers, detection, and a Solve plan that solves a typed
+  scramble.
+
+With `RUBIK_SOLVER_FIXTURES` set: upstream's real photos, and a hand-held video turned into a
+temporary Y4M. Add `RUBIK_SOLVER_APP` and each scenario also runs on the original app (built and
+served with `vite preview`) and requires identical results:
+
+- **P1:** photo import → review → scramble → Solve. Same cube and plan as upstream; every step
+  applied in turn solves it.
+- **P2:** free-hand camera scan of the video → same cube, scramble and plan; playback and step
+  mode. `RUBIK_SOLVER_VIDEO` picks the clip (default `moyu-video`).
+- **P4:** video file import (the clip recorded to WebM in the page) → same cube.
+- **P5:** rescan one face, clear faces, paint a sticker (same validation messages), reset, random
+  cube.
+- **P6:** Solve tab. Every solver setting and the beginner method give the same plan and the same
+  step cards (case, hint, tips, moves). Typed, random and painted input.
+- **P3:** solver settings identical to upstream, and remembered.
+
+A simulated camera does not prove a physical webcam works.
 
 ## Dev-server staleness
 
-Vite serves modules from its in-memory transform cache and relies on file-watcher events. If a file
-is changed in several quick, partial writes, a running dev server can keep an intermediate version
-(this caused the Task 001.2 `createScannerWorker is not defined` crash). After pulling or after
-large refactors, restart `npm run dev` and hard-reload the page (Ctrl+Shift+R).
+Vite serves modules from its in-memory cache. After pulling or after large refactors, restart
+`npm run dev` and hard-reload (Ctrl+Shift+R).
