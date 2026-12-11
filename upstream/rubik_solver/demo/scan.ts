@@ -11,6 +11,7 @@ import { CaptureTracker, type TrackUpdate } from '../src/vision/tracker';
 // 640×480 fallback ladder, remembered working settings, camera picker, diagnostics), and the
 // vision worker reports its health there. See docs/UPSTREAM.md.
 import { bindCameraPanel, camera } from '../../../src/scanner/cameraPanel';
+import { cameraOwner, claimCamera, releaseCamera } from '../../../src/camera/sharedCamera';
 import { failureMessage } from '../../../src/camera/cameraController';
 import { visionHealth } from '../../../src/scanner/visionHealth';
 
@@ -172,6 +173,8 @@ let cameraSeq = 0;
 async function startCamera(opts: { skipRemembered?: boolean } = {}) {
   stopAll();
   const seq = cameraSeq;
+  // CubeVision: the camera is shared with the Live Cube tab; take it (that tab lets go first).
+  claimCamera('scan', () => stopCamera());
   // CubeVision: upstream asks getUserMedia once for { facingMode: environment, 1280×720 ideal }.
   // CubeVision's session tries the camera's last working settings, then the preferred ones, then
   // 640×480, then no constraints (announcing any switch to another camera), and counts the camera
@@ -296,7 +299,9 @@ function stopAll() {
   cameraSeq++;
   // CubeVision: release through the camera session too (cancels a start still in progress). A
   // failed start stays on show in the camera diagnostics until the next start.
-  if (camera.getState().status !== 'error') camera.stop();
+  const mine = cameraOwner() === null || cameraOwner() === 'scan'; // CubeVision: never stop another tab's camera
+  if (mine && camera.getState().status !== 'error') camera.stop();
+  releaseCamera('scan');
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   video.pause();
@@ -684,6 +689,6 @@ export function pauseScanner() {
   if (mode === 'camera') stopCamera();
   else if (mode === 'video') video.pause();
   // CubeVision: the session may still be trying constraints; cancel it too.
-  else if (camera.getState().status === 'starting') camera.stop();
+  else if (camera.getState().status === 'starting' && cameraOwner() === 'scan') camera.stop();
 }
 

@@ -22,9 +22,12 @@ index.html                    CubeVision page (adapted from upstream demo/index.
 public/                       favicon, third-party-notices.txt (npm run notices)
 src/                          CubeVision code
   main.ts                     entry: upstream style.css + cubevision.css, upstream app shell, window.cubevision
-  camera/                     CameraSession, settings, errors, known configs, CameraController (+ unit tests)
-  scanner/                    cameraPanel.ts (camera UI in the Scan panel), visionHealth.ts
-  cube/                       cubeStateStore.ts: the validated cube-state interface (+ unit test)
+  camera/                     CameraSession, settings, errors, known configs, CameraController, sharedCamera (+ unit tests)
+  scanner/                    cameraPanel.ts (camera controls, mounted per tab), visionHealth.ts
+  cube/                       cubeStateStore.ts: the validated cube-state interface (+ unit test); cubeViewNote.ts
+  live/                       Live Cube tab: renderer.ts (Three.js), estimate/pose/refine/tracker (pose), live.worker.ts,
+                              liveView.ts (page), geometry.ts + math.ts (conventions), moves.ts (future interfaces),
+                              testing/ (synthetic ground-truth images) — see LIVE_TRACKING.md
   diagnostics/                diagnosticLog.ts: [CubeVision …] logs, ring buffer, report
   styles/cubevision.css       styles for the cv-* controls only
 upstream/rubik_solver/        vendored upstream @ 74b66ff (84 files verbatim, 5 adapted)
@@ -50,7 +53,12 @@ index.html → src/main.ts → upstream demo/app.ts (hash router: #cube #scan #s
   Solve view (demo/solve.ts)
     scramble / painted / random cube → solver.worker: method.solve(state, settings) → plan
     → step list, step cards (case, hints, tips), cubing.js twisty-player playback
-  Cube and Solve views ─► publishCube() ─► src/cube/cubeStateStore.ts ─► subscribers (future renderer)
+  Cube and Solve views ─► publishCube() ─► src/cube/cubeStateStore.ts ─► subscribers
+  Live Cube view (src/live/liveView.ts, #live)
+    Load validated cube ─► CubeRenderer (Three.js, 54 stickers from CubeState)
+    Start camera ─► shared CameraController (claimed from the scanner) ─► <video> ─► canvas (≤ 480 px)
+    ─► live.worker: LiveTracker (follow from last pose | upstream FaceFollower + estimatePose) ─► PoseFilter
+    ─► display quaternion ─► CubeRenderer (eased); overlay, measurements, events
 ```
 
 - **Camera:** `CameraController` serialises `getUserMedia` (never two at once) and cancels stale
@@ -88,12 +96,22 @@ Each `CubeSnapshot` contains:
 - `view`, `origin` (`scan` | `manual` | `scramble`), `scramble` and `at`.
 
 It changes only when the user sets up a cube. It is not a live physical pose, and nothing in it is
-inferred.
+inferred. The Live Cube tab is its first consumer.
 
-## Separate concepts (future work)
+## Separate concepts
 
-The scanner produces captured faces and a whole-cube reading. Continuous pose tracking, move
-recognition and a CubeVision-owned renderer are not implemented; see [ROADMAP.md](ROADMAP.md).
+Each is its own type and never written by another:
+
+- **Logical cube state:** `CubeState`, from a scan or an edit; published validated.
+- **Physical pose:**
+  - the tracker's camera-frame `Pose` (R, t);
+  - the display quaternion D·R;
+  - its quality: constrained, estimated or ambiguous.
+- **Camera observations:** the per-frame measurement in the Live Cube.
+- **Future move events:** `src/live/moves.ts` (types only).
+
+Whole-cube pose tracking is experimental. Layer-turn recognition is not implemented; see
+[LIVE_TRACKING.md](LIVE_TRACKING.md) and [ROADMAP.md](ROADMAP.md).
 
 ## Dependencies
 
@@ -101,6 +119,7 @@ recognition and a CubeVision-owned renderer are not implemented; see [ROADMAP.md
 | --- | --- | --- | --- |
 | cubejs 1.3.2 | runtime | MIT | Kociemba solver (upstream) |
 | cubing 0.66.1 | runtime | MPL-2.0 OR GPL-3.0-or-later (used under MPL-2.0) | 3D viewer and playback (upstream) |
+| three 0.170.0 | runtime | MIT | Live Cube renderer (imported from the same `three/src` modules as cubing.js: one shared chunk) |
 | vite, vitest, typescript 5.9.3, eslint + typescript-eslint, globals | dev | MIT / Apache-2.0 | build, tests, lint |
 | jpeg-js | dev | BSD-3-Clause | decode fixture JPEGs in upstream's tests and the e2e clips |
 | playwright-core | dev | Apache-2.0 | drive an installed Chrome for `npm run test:e2e` |

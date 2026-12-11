@@ -47,6 +47,15 @@ Permanent rules for anyone (human or AI) changing this repository.
 - The validated cube state is exposed through `src/cube/cubeStateStore.ts`. It is a cube the user
   set up (scanned, painted, typed or random), not a live physical pose. Never infer unseen
   stickers or claim real-time synchronisation.
+- Live Cube (`src/live/**`): the logical state, the physical pose (camera frame R, t; display
+  quaternion D·R) and camera observations stay separate types. Tracking never changes the logical
+  state; mouse orbit changes only the view. Pose quality is constrained / estimated / ambiguous and
+  must never be shown as more certain than measured. Conventions are in `geometry.ts` and
+  docs/LIVE_TRACKING.md. Layer turns are not tracked: a changed cube is reported, never guessed.
+- The camera is shared between tabs through `src/camera/sharedCamera.ts`: claim it before
+  starting, release it when the tab is left, and never stop another tab's camera.
+- Code from GPL/AGPL or unlicensed reference repositories (RubikPI, cubed-core,
+  Rubik-Cube-Wizard, rubiks_cube_3dcv) must not be copied; see docs/LIVE_TRACKING_RESEARCH.md.
 
 ## Honesty rules
 - Never fabricate statistics, confidence values, move events, detection results or performance
@@ -62,9 +71,10 @@ Permanent rules for anyone (human or AI) changing this repository.
   docs/ARCHITECTURE.md. Regenerate `public/third-party-notices.txt` with `npm run notices`.
 - Avoid heavy CV/ML dependencies without a demonstrated need.
 
-## Reference repository
-- `D:\Github\example\rubik_solver` is a read-only local clone: never modify, install into, or
-  build in it. Use `git archive` into a temporary directory to run or build the original app.
+## Reference repositories
+- `D:\Github\example\rubik_solver`, `RubikPI`, `cubed-core`, `rubiks_cube_3dcv`, `Rubik-cube-3d`
+  and `Rubik-Cube-Wizard` are read-only local clones: never modify, install into, or build in them.
+  Use `git archive` into a temporary directory to run or build the original app.
 
 ## Git
 - Do not commit, push or deploy without the product owner's approval.

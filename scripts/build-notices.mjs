@@ -54,7 +54,7 @@ const sections = [
   },
   {
     title: `three.js ${pkg('three').version} (https://github.com/mrdoob/three.js)`,
-    note: 'Bundled as a dependency of cubing.js.',
+    note: 'Used by cubing.js and by the Live Cube renderer (the same modules, one copy), bundled unmodified.',
     text: read('node_modules', 'three', 'LICENSE'),
   },
   {

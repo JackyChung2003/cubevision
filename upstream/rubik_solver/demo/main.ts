@@ -6,6 +6,7 @@ import { validate } from '../src/core/validate';
 import type { ReadCubeResult } from '../src/scan/readCube';
 import { createNet, decodeCube, encodeCube, renderNetView } from './net';
 import { publishCube } from '../../../src/cube/cubeStateStore'; // CubeVision
+import { markViewerCurrent, markViewerStale } from '../../../src/cube/cubeViewNote'; // CubeVision
 
 let solverReady = false;
 let requestId = 0;
@@ -53,6 +54,7 @@ function clearOutput() {
   player.alg = '';
   $('btn-time').classList.add('hidden');
   $('btn-solve').classList.add('hidden');
+  markViewerStale(state(), solverReady); // CubeVision: never show a solved cube that is not this one
 }
 
 function onStateChange() {
@@ -149,7 +151,11 @@ worker.onmessage = (e) => {
     solverReady = true;
     btnGenerate.textContent = t('cube.generate');
     // A cube handed over in the URL: generate straight away.
-    if (renderStatus() && (fromHash || tab === 'random')) btnGenerate.click();
+    // CubeVision: so is a scanned cube that was finished while the solver was still loading
+    // (upstream left its scramble empty and the viewer solved).
+    const scanned = source === 'scan' && scrambleEl.textContent === '—';
+    if (renderStatus() && (fromHash || tab === 'random' || scanned)) btnGenerate.click();
+    else markViewerStale(state(), true); // CubeVision
     return;
   }
   if (d.id !== requestId) return; // stale
@@ -166,6 +172,7 @@ worker.onmessage = (e) => {
     : t('common.cubeSolved');
   btnCopy.disabled = !d.scramble;
   player.alg = d.scramble;
+  markViewerCurrent(); // CubeVision
   const btnTime = $<HTMLAnchorElement>('btn-time');
   btnTime.href = `#timer&${new URLSearchParams({ scramble: d.scramble, source })}`;
   btnTime.classList.toggle('hidden', !d.scramble);

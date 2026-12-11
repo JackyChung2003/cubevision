@@ -6,9 +6,10 @@ Run each command on its own and check its exit code. Do not judge success from f
 | --- | --- | --- |
 | `npm run lint` | ESLint over CubeVision code (`upstream/` is vendored and not linted) | — |
 | `npx tsc -b` | Type-checks `src`, the vendored `upstream/rubik_solver/{src,demo,tests}`, configs and `tests/` | — |
-| `npm test` | Vitest: CubeVision unit tests (camera session and controller, cube-state store), plus upstream's 309 unit tests (cube, CFOP, beginner, learn, algorithms, PLL recognition, timer, turn hints) | — |
+| `npm test` | Vitest: CubeVision unit tests (camera session and controller, cube-state store, Live Cube geometry, renderer scene, pose estimation against synthetic ground truth, filter, tracking sequence), plus upstream's 309 unit tests (cube, CFOP, beginner, learn, algorithms, PLL recognition, timer, turn hints) | — |
 | `npm run build` | `tsc -b && vite build` | — |
 | `npm run test:upstream-scan` | Upstream's real-photo and real-video scanner tests (46), unchanged | `RUBIK_SOLVER_FIXTURES=<rubik_solver>/tests/fixtures` (read in place); `SCAN_TEST_TIMEOUT` optional |
+| `npm run test:live-real` | Live Cube tracking on upstream's real photos and videos: coverage, quality, reprojection, face identity, independent agreement with the detector. There is no ground-truth pose, so it gives no degrees | `RUBIK_SOLVER_FIXTURES` |
 | `npm run test:e2e` | Browser integration in headless Chrome (below) | installed Chrome / Edge (`CHROME_PATH`); parity scenarios also need the variables below |
 | `npm run upstream:check` | Which vendored files differ from the recorded upstream commit | `RUBIK_SOLVER_DIR=<rubik_solver checkout>` |
 | `npm run notices` | Regenerates `public/third-party-notices.txt` | — |
@@ -63,6 +64,30 @@ served with `vite preview`) and requires identical results:
 - **P3:** solver settings identical to upstream, and remembered.
 
 A simulated camera does not prove a physical webcam works.
+
+## Live Cube in the browser (`tests/e2e/live.e2e.ts`)
+
+The fake camera plays synthetic clips of a scrambled cube in known poses (`src/live/testing`), so
+the displayed orientation can be checked against ground truth. Each scenario also fails on
+CubeVision's own subsystem errors (failed workers in the logs), not just on page errors.
+
+- **L1:** the tab sits in the navigation; with no cube, all 54 stickers are grey.
+- **L2–L3:**
+  - The renderer shows exactly the validated cube.
+  - Tracking reaches "constrained", and the displayed orientation is within 5° of ground truth
+    (measured: 0.06°).
+  - Mouse orbit changes neither the orientation nor the state.
+  - A screenshot goes to `%TEMP%/cubevision-e2e/live-cube-tracking.png`.
+- **L4:** one camera at a time. The Live Cube → Scan → Live Cube hand-over leaves one live track at
+  a time, and leaving the tab releases it.
+- **L5:** Cube tab: the scramble viewer is dimmed with the reason while the cube is invalid or is a
+  valid unsolved cube with no scramble yet; a solved cube (which the empty viewer shows correctly)
+  is not dimmed.
+- **L6:** a turning clip: every displayed orientation is within 6° of a true one (measured: max
+  1.5°).
+- **L7** (with `RUBIK_SOLVER_FIXTURES`): six photos scanned before the solver is ready.
+  - "See it in Live Cube" shows the exact cube at once.
+  - The scramble follows once the solver is ready.
 
 ## Dev-server staleness
 

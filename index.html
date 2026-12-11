@@ -21,6 +21,7 @@
         <nav class="tabs" aria-label="Sections">
           <a href="#cube" data-route="cube" data-i18n="nav.cube">Cube</a>
           <a href="#solve" data-route="solve" data-i18n="nav.solve">Solve</a>
+          <a href="#live" data-route="live">Live Cube</a>
           <a href="#learn" data-route="learn" data-i18n="nav.learn">Learn</a>
           <a href="#algs" data-route="algs" data-i18n="nav.algs">Algorithms</a>
           <a href="#timer" data-route="timer" data-i18n="nav.timer">Timer</a>
@@ -60,30 +61,7 @@
               <button id="btn-clear" class="ghost small" title="Forget the captured faces" data-i18n-title="scan.clearTitle" data-i18n="scan.clear">Clear faces</button>
             </div>
             <!-- CubeVision: camera picker, status and settings / diagnostics (src/scanner/cameraPanel.ts) -->
-            <div class="row gap wrap cv-camera-bar">
-              <label class="cv-field"><span>Camera</span><select id="cv-camera-select" aria-label="Camera"></select></label>
-              <span id="cv-camera-state" class="muted" aria-live="polite">Camera off</span>
-              <button id="cv-retry" class="ghost small" type="button" hidden>Retry camera</button>
-            </div>
-            <p id="cv-camera-notice" class="cv-notice" role="status" hidden></p>
-            <details id="cv-camera-details" class="cv-camera-details">
-              <summary>Camera settings &amp; diagnostics</summary>
-              <div class="cv-settings">
-                <label class="cv-field"><span>Resolution</span><select id="cv-resolution"></select></label>
-                <label class="cv-field"><span>Frame rate</span><select id="cv-fps"></select></label>
-                <label class="check" title="Request only { video: true } with no camera, resolution or frame-rate constraints"><input id="cv-compat" type="checkbox" /> Compatibility mode</label>
-                <label class="check" title="Show the camera without analysing frames"><input id="cv-camera-only" type="checkbox" /> Camera only (no detection)</label>
-              </div>
-              <p class="hint">Last working settings for this camera: <span id="cv-remembered">none yet</span>. Settings that worked are tried first next time.</p>
-              <div class="row gap wrap">
-                <button id="cv-try-preferred" class="ghost small" type="button">Try preferred settings</button>
-                <button id="cv-forget" class="ghost small" type="button">Reset remembered settings</button>
-                <button id="cv-retry-detection" class="ghost small" type="button" hidden>Retry detection</button>
-                <button id="cv-copy-report" class="ghost small" type="button">Copy diagnostic report</button>
-              </div>
-              <dl id="cv-diag" class="cv-diag"></dl>
-              <ol id="cv-attempts" class="cv-attempts" aria-label="Camera start attempts"></ol>
-            </details>
+            <div id="cv-scan-camera"></div>
             <div id="stage" class="stage">
               <video id="video" playsinline muted></video>
               <img id="photo" class="hidden" alt="" />
@@ -141,8 +119,10 @@
           <div class="row gap wrap" style="margin-top: 12px">
             <a id="btn-solve" class="primary button-like hidden" href="#solve" data-i18n="cube.howTo">How to solve it →</a>
             <a id="btn-time" class="button-like hidden" href="#timer" data-i18n="cube.timeIt">Time this solve</a>
+            <a id="cv-btn-live" class="button-like hidden" href="#live">See it in Live Cube</a>
           </div>
           <p id="meta" class="hint"></p>
+          <p id="cv-player-note" class="cv-player-note" role="status" hidden></p>
           <twisty-player
             id="player"
             puzzle="3x3x3"
@@ -396,6 +376,89 @@
         </footer>
       </div>
 
+      <!-- CubeVision: Live Cube (src/live/liveView.ts) -->
+      <div id="page-live" class="page" hidden>
+        <section class="lp-intro">
+          <h1>Live Cube</h1>
+          <p class="sub">Hold your scanned cube in front of the camera: the digital cube shows its exact stickers, turned the way the camera estimates the physical cube is turned. Experimental whole-cube pose tracking; layer turns are not tracked yet.</p>
+        </section>
+        <main class="lc-main">
+          <section class="card lc-camera-card" aria-label="Camera">
+            <div class="row between">
+              <h2>Camera</h2>
+              <div class="row gap wrap">
+                <button id="lc-btn-start" class="primary" type="button">Start camera</button>
+                <button id="lc-btn-stop" class="ghost hidden" type="button">Stop camera</button>
+              </div>
+            </div>
+            <div id="lc-camera-controls"></div>
+            <div id="lc-stage" class="stage">
+              <video id="lc-video" playsinline muted></video>
+              <canvas id="lc-overlay"></canvas>
+              <div id="lc-placeholder" class="placeholder">Start the camera, then hold the cube so that one face looks at it.</div>
+            </div>
+            <div class="row between stats">
+              <span id="lc-track-status" aria-live="polite">Tracking off</span>
+              <span id="lc-perf" class="muted"></span>
+            </div>
+          </section>
+
+          <section class="card lc-cube-card" aria-label="Digital cube">
+            <div class="row between">
+              <h2>Digital cube</h2>
+              <span id="lc-pose-badge" class="tag" data-quality="none">No pose</span>
+            </div>
+            <div id="lc-viewer" class="lc-viewer">
+              <canvas id="lc-canvas" aria-label="3D view of the cube"></canvas>
+              <div id="lc-viewer-note" class="lc-viewer-note" role="status"></div>
+            </div>
+            <div class="row gap wrap lc-controls">
+              <button id="lc-btn-track" class="lp-btn lp-btn-primary" type="button">Start tracking</button>
+              <button id="lc-btn-reinit" class="lp-btn" type="button">Reinitialize tracking</button>
+              <button id="lc-btn-load" class="lp-btn" type="button">Load scanned cube</button>
+              <button id="lc-btn-reset-view" class="lp-btn" type="button">Reset view</button>
+            </div>
+            <details class="cv-camera-details lc-align">
+              <summary>Manual orientation alignment</summary>
+              <p class="hint">Turn the digital cube a quarter turn to match the physical one while it is not tracked (no pose, or pose lost). Tracking replaces it as soon as a reliable pose is found.</p>
+              <div class="row gap wrap">
+                <button class="ghost small" type="button" data-align="x">x</button>
+                <button class="ghost small" type="button" data-align="x'">x'</button>
+                <button class="ghost small" type="button" data-align="y">y</button>
+                <button class="ghost small" type="button" data-align="y'">y'</button>
+                <button class="ghost small" type="button" data-align="z">z</button>
+                <button class="ghost small" type="button" data-align="z'">z'</button>
+                <button class="ghost small" type="button" data-align="reset">White top, green front</button>
+              </div>
+            </details>
+            <div class="lc-state">
+              <div id="lc-net" class="net mini-net" aria-hidden="true"></div>
+              <p id="lc-state-text" class="hint"></p>
+            </div>
+          </section>
+
+          <section class="card lc-metrics-card" aria-label="Tracking measurements">
+            <div class="row between">
+              <h2>Tracking</h2>
+              <span class="muted">All values are measured on this device; nothing is estimated for display.</span>
+            </div>
+            <dl id="lc-metrics" class="cv-diag lc-metrics"></dl>
+            <h3 class="lc-sub">Events</h3>
+            <ol id="lc-events" class="cv-attempts lc-events" aria-label="Tracking events"></ol>
+            <h3 class="lc-sub">Moves</h3>
+            <p class="hint">Move history and TPS appear here once layer turns are tracked. Not implemented yet: nothing is shown rather than guessed.</p>
+            <details class="cv-camera-details">
+              <summary>Debugging</summary>
+              <div class="cv-settings">
+                <label class="cv-field" title="Horizontal field of view of this camera; used as the focal length guess. Typical webcams: 55-78 degrees."><span>Camera field of view (degrees)</span><input id="lc-fov" type="number" min="30" max="120" step="1" /></label>
+                <label class="check"><input id="lc-show-overlay" type="checkbox" checked /> Show face geometry overlay</label>
+                <label class="check"><input id="lc-freeze" type="checkbox" /> Freeze displayed pose</label>
+                <button id="lc-copy-report" class="ghost small" type="button">Copy tracking report</button>
+              </div>
+            </details>
+          </section>
+        </main>
+      </div>
       <div id="page-learn" class="page" hidden>
         <section class="lp-intro learn-intro">
           <h1 data-i18n="learn.title">Learn to solve the cube</h1>

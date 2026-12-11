@@ -3,21 +3,31 @@
 A camera-based speedcubing workspace: smart-cube functionality with an ordinary 3×3 cube and a
 webcam. Everything runs locally in the browser; no footage is uploaded.
 
-**Current state (Task 003):** CubeVision runs the scanner, solvers and views of
+**Current state (Task 004):** CubeVision runs the scanner, solvers and views of
 [rubik_solver](https://github.com/ductm54/rubik_solver) by ductm54 (MIT), vendored in
-[upstream/rubik_solver](upstream/rubik_solver). It adds a more reliable camera layer: fallback to
-640×480, remembered working settings, a camera picker, compatibility and camera-only modes, Retry,
-and diagnostics. It also exposes a validated cube-state interface for a future CubeVision 3D cube.
+[upstream/rubik_solver](upstream/rubik_solver). It adds:
 
-- **Cube tab:** scan your cube free-hand (any order, any rotation), import photos or a video,
-  review and correct, or paint or randomise a cube. Then generate a scramble that reproduces it.
-- **Solve tab:** a CFOP solve (cross, XCross, F2L standard or advanced, 2-look or full OLL/PLL) or
-  the beginner method, step by step with recognition tips, inspection guidance, and 3D playback
+- a more reliable camera layer: fallback to 640×480, remembered working settings, a camera picker,
+  compatibility and camera-only modes, Retry, and diagnostics;
+- a **Live Cube** tab: your exact cube in 3D, turned the way the webcam sees you holding it
+  (experimental whole-cube pose tracking).
+
+The tabs:
+
+- **Cube:** scan your cube free-hand (any order, any rotation), import photos or a video, review
+  and correct, or paint or randomise a cube. Then generate a scramble that reproduces it, or open it
+  in Live Cube at once.
+- **Solve:** a CFOP solve (cross, XCross, F2L standard or advanced, 2-look or full OLL/PLL) or the
+  beginner method, step by step with recognition tips, inspection guidance, and 3D playback
   (cubing.js).
+- **Live Cube:** the validated cube rendered sticker for sticker (Three.js). With the camera on,
+  its orientation follows the physical cube, with a measured pose quality.
+  - Layer turns are **not** tracked yet. A turned layer is reported as "does not match the loaded
+    cube".
+  - See [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md).
 - **Learn, Algorithms, Timer:** included from upstream unchanged, not yet verified by CubeVision.
 
-Continuous tracking, move recognition and CubeVision's own synchronised 3D cube are planned
-([docs/ROADMAP.md](docs/ROADMAP.md)).
+Layer-turn recognition and the rest are planned ([docs/ROADMAP.md](docs/ROADMAP.md)).
 
 ## Run
 
@@ -53,6 +63,7 @@ If the camera fails, open **Camera settings & diagnostics**. From there you can:
 - [docs/UPSTREAM.md](docs/UPSTREAM.md): what comes from rubik_solver, licences, how to update
 - [docs/PARITY.md](docs/PARITY.md): feature-parity checklist with evidence
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/TESTING.md](docs/TESTING.md) ·
+  [docs/LIVE_TRACKING.md](docs/LIVE_TRACKING.md) · [docs/LIVE_TRACKING_RESEARCH.md](docs/LIVE_TRACKING_RESEARCH.md) ·
   [docs/VISION.md](docs/VISION.md) · [docs/PROGRESS.md](docs/PROGRESS.md) ·
   [docs/ROADMAP.md](docs/ROADMAP.md)
 

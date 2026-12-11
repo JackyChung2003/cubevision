@@ -13,11 +13,13 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts",
     "preview": "vite preview",
     "notices": "node scripts/build-notices.mjs",
-    "upstream:check": "node scripts/check-upstream.mjs"
+    "upstream:check": "node scripts/check-upstream.mjs",
+    "test:live-real": "vitest run tests/real --silent=false"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.6",
+    "@types/three": "0.170.0",
     "eslint": "^10.15.0",
     "globals": "^17.14.0",
     "jpeg-js": "^0.4.4",
@@ -29,6 +31,7 @@
   },
   "dependencies": {
     "cubejs": "1.3.2",
-    "cubing": "0.66.1"
+    "cubing": "0.66.1",
+    "three": "0.170.0"
   }
 }

@@ -87,6 +87,14 @@ pass.
 
 ## Known differences from the original app
 
+- **Cube tab hand-off (Task 004):**
+  - If six faces are read before the solver worker is ready, CubeVision still generates the
+    scramble once it is. Upstream leaves it empty, with a solved cube in its viewer.
+  - While the scramble viewer does not show the current cube (no scramble yet, or an invalid cube),
+    it is dimmed and says why.
+  - "See it in Live Cube" shows a valid cube immediately.
+- **Live Cube tab (Task 004):** a CubeVision addition between Solve and Learn
+  (docs/LIVE_TRACKING.md). It does not change upstream's views.
 - **Camera start:** upstream makes one `getUserMedia` request (rear camera, 1280×720 ideal).
   CubeVision tries the remembered working configuration first, then 1280×720 @ 30 fps, then
   640×480, then no constraints. It counts the camera as started only after a video frame, and it

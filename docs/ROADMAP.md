@@ -3,20 +3,24 @@
 Ordered by dependency. Each item is a separate task; nothing here is implemented unless
 PROGRESS.md says so.
 
-1. **Physical validation of the integrated scanner and Solve tab.** The product owner scans and
-   solves their own cube with their webcam. Collect short local clips (kept out of Git) to replay
-   through the e2e harness.
-2. **Adopt the remaining upstream tabs formally:** Timer, Learn and Algorithms. They are already
-   present unchanged from upstream but not parity-verified; verify them and give them CubeVision
-   branding where needed.
-3. **Camera controls:** exposure and white balance through `MediaStreamTrack.applyConstraints`
-   where supported, as an adapter around upstream's scanner.
-4. **CubeVision 3D cube renderer**, fed by `src/cube/cubeStateStore.ts`. It replaces the temporary
-   cubing.js viewer only where CubeVision needs its own behaviour.
-5. **Frame-to-frame tracking and pose:** continuous `PhysicalPose` from the followed face and the
-   visible sides.
-6. **Move recognition:** layer turns from tracked observations, with certainty flags. Only certain
-   moves change the cube state.
-7. **Hand-controlled timing, solve recording and analysis**, built on the upstream timer and CFOP
-   step detection.
-8. **Video reconstruction:** run tracking on imported videos.
+1. **Physical validation of the Live Cube:** the product owner tracks their own cube with their
+   webcam.
+   - Record short local clips (kept out of Git) of whole-cube turns.
+   - Measure the field of view of their webcam (or add a calibration step).
+   - Replay the clips through `tests/real` and the e2e harness.
+2. **Layer-turn recognition**, phase 1 (docs/LIVE_TRACKING.md, "Next phase"; `src/live/moves.ts`):
+   - per-frame `CubeObservation`;
+   - partial-turn detection;
+   - legal-move candidates scored on visible facelets only;
+   - confirmation with margins over several frames;
+   - unknown moves leading to a rescan or correction.
+   - Measure false and missed moves on recorded turns before applying any move automatically.
+3. **Layer animation in the Live Cube renderer:** confirmed moves turn a layer about a pivot, then
+   snap. The logical state is updated through upstream's move engine.
+4. **Camera intrinsics:** an optional calibration flow (pattern or cube-based), plus lens
+   distortion for wide-angle webcams.
+5. **Adopt the remaining upstream tabs formally:** Timer, Learn and Algorithms are present unchanged
+   but not parity-verified.
+6. **Hand-controlled timing, solve recording and analysis**, built on the upstream timer, CFOP step
+   detection and confirmed moves.
+7. **Video reconstruction:** run tracking on imported videos.

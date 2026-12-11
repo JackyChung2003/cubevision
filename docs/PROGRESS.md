@@ -122,3 +122,51 @@ reimplementing it.
   See docs/PARITY.md.
 - **Unverified:** the physical webcam and cube, pending the product owner's test. The Learn,
   Algorithms and Timer tabs are included unchanged but not parity-verified.
+
+## Task 004 — Live Cube: exact digital cube and whole-cube pose tracking (2026-12-11)
+
+Branch `feature/live-cube`, on top of the committed Task 003 (`6bf5569`). The Task 002 stash and
+the backups are untouched.
+
+- **Research:** all six reference repositories were studied and their licences checked in the
+  files themselves; see docs/LIVE_TRACKING_RESEARCH.md.
+  - No code was copied. RubikPI (GPL-3+), cubed-core (AGPL-3) and Rubik-Cube-Wizard (GPL-3) were
+    used for ideas only. rubiks_cube_3dcv states no licence. Rubik-cube-3d (MIT) was not needed.
+- **Cube-tab hand-off bug fixed (reproduced first):**
+  - **Race:** when six faces were read before the solver worker was ready, upstream never generated
+    the scramble. The scramble stayed "—" and the viewer showed a solved cube. It is now generated
+    when the solver becomes ready.
+  - **Honest viewer:** while the scramble viewer cannot show the current cube (no scramble yet, or
+    an invalid cube), it is dimmed and says why. A solved cube, which the empty viewer already shows
+    correctly, is not dimmed.
+  - **Immediate view:** "See it in Live Cube" shows a valid cube at once, with no scramble needed.
+- **Live Cube tab** (Cube | Solve | Live Cube | Learn | Algorithms | Timer):
+  - **Left:** camera with picker, Start/Stop, settings and diagnostics, a geometry overlay and the
+    tracking status.
+  - **Right:** a Three.js cube from the validated state (grey when none is loaded, never a fake
+    solved cube), a pose badge, Start/Stop tracking, Reinitialize, Load scanned cube, Reset view,
+    and manual quarter-turn alignment.
+  - **Bottom:** measured rates and latencies, pose quality, visible faces, last valid observation,
+    events, and a placeholder for moves (no fake values).
+- **Camera:** one shared controller, claimed by one tab at a time and released when the tab is
+  left. Remembered settings, fallback, Camera-only mode, isolation of the tracking worker and
+  diagnostics are all kept.
+- **Pose:**
+  - upstream detector → sticker-centroid perspective refinement → planar candidates (with the
+    flip) → identity against the known state → evidence from the neighbouring faces' colours →
+    joint multi-face Levenberg–Marquardt;
+  - model-based following from the last pose;
+  - a quaternion filter with stale and reacquire handling;
+  - a state-mismatch report when a layer was turned.
+
+  Approximate intrinsics come from an adjustable FOV. Details and limitations: docs/LIVE_TRACKING.md.
+- **Measured:**
+  - **Synthetic ground truth, single frame:** 48 of 60 views constrained, 0 wrong, median error
+    0.22°, p95 0.31°.
+  - **Synthetic sequence:** median 1.79°, p95 3.37°.
+  - **Browser with synthetic clips:** 0.06° static; 40/40 samples within 1.5° while turning.
+  - **Real fixtures (no ground truth):** the identified face is correct on 6/6 photos; the
+    square-on face agrees with upstream's detector in 515/530 video frames; no false
+    state-mismatch.
+- **Unverified:** the physical webcam and cube, and real-world angular accuracy.
+- **Not implemented:** layer-turn recognition (interfaces only, `src/live/moves.ts`).

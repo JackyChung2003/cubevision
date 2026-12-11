@@ -23,6 +23,7 @@ const loaders: Record<Route, () => Promise<View>> = {
   cube: () => import('./main'),
   timer: () => import('./timer'),
   solve: () => import('./solve'),
+  live: () => import('../../../src/live/liveView'), // CubeVision: Live Cube tab
   learn: () => import('./learn'),
   algs: () => import('./algs'),
 };
@@ -42,7 +43,7 @@ async function go() {
       if (a.dataset.route === next) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
-    document.title = `${t(`${next}.docTitle`)} · CubeVision`; // CubeVision: branded title
+    document.title = `${next === 'live' ? 'Live Cube' : t(`${next}.docTitle`)} · CubeVision`; // CubeVision: branded title
     window.scrollTo(0, 0);
   }
   // The first time, the view reads the hash itself as it starts up.

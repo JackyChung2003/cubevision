@@ -61,7 +61,7 @@ This Source Code Form is subject to the terms of the Mozilla Public License, v. 
 
 ==============================================================================
 three.js 0.170.0 (https://github.com/mrdoob/three.js)
-Bundled as a dependency of cubing.js.
+Used by cubing.js and by the Live Cube renderer (the same modules, one copy), bundled unmodified.
 ------------------------------------------------------------------------------
 The MIT License
 
